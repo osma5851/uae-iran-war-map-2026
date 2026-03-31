@@ -1,0 +1,1361 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>خريطة الهجمات على الإمارات 2022-2026</title>
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- Leaflet Polyline Decorator -->
+  <script src="https://unpkg.com/leaflet-polylinedecorator@1.6.0/dist/leaflet.polylineDecorator.js"></script>
+
+  <style>
+    /* ============================================================
+       GLOBAL RESET & FONT
+    ============================================================ */
+    @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;900&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-dark:      #050a0f;
+      --bg-panel:     #0a1520;
+      --bg-card:      #0d1e2e;
+      --border:       #1a3a5c;
+      --accent-red:   #ff2233;
+      --accent-yellow:#ffd700;
+      --accent-orange:#ff8c00;
+      --accent-cyan:  #00e5ff;
+      --accent-green: #00ff88;
+      --accent-blue:  #0080ff;
+      --text-primary: #e0f0ff;
+      --text-secondary:#7ab0d0;
+      --neon-red:     0 0 8px #ff2233, 0 0 20px #ff223380;
+      --neon-cyan:    0 0 8px #00e5ff, 0 0 20px #00e5ff60;
+      --neon-yellow:  0 0 8px #ffd700, 0 0 20px #ffd70060;
+      --neon-green:   0 0 8px #00ff88, 0 0 20px #00ff8860;
+    }
+
+    html, body {
+      height: 100%;
+      font-family: 'Tajawal', 'Arial', sans-serif;
+      background: var(--bg-dark);
+      color: var(--text-primary);
+      overflow: hidden;
+    }
+
+    /* ============================================================
+       LAYOUT
+    ============================================================ */
+    #app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+
+    /* ---- TOP BAR ---- */
+    #topbar {
+      background: linear-gradient(135deg, #050d1a 0%, #0a1a2e 50%, #050d1a 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+      position: relative;
+      z-index: 1000;
+      box-shadow: 0 2px 20px rgba(0,229,255,0.15);
+    }
+
+    #topbar::before {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--accent-cyan), transparent);
+    }
+
+    .topbar-title {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .topbar-title .flag { font-size: 1.6rem; }
+
+    .topbar-title h1 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--accent-cyan);
+      text-shadow: var(--neon-cyan);
+      letter-spacing: 1px;
+    }
+
+    .topbar-title p {
+      font-size: 0.7rem;
+      color: var(--text-secondary);
+      margin-top: 1px;
+    }
+
+    /* ---- FILTERS ---- */
+    .filters {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .filter-group { display: flex; align-items: center; gap: 6px; }
+    .filter-label { font-size: 0.72rem; color: var(--text-secondary); white-space: nowrap; }
+
+    .filter-btn {
+      background: #071525;
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-family: 'Tajawal', sans-serif;
+      font-size: 0.75rem;
+      cursor: pointer;
+      transition: all 0.25s;
+      white-space: nowrap;
+    }
+    .filter-btn:hover  { border-color: var(--accent-cyan); color: var(--accent-cyan); }
+    .filter-btn.active {
+      background: linear-gradient(135deg, #003355, #004466);
+      border-color: var(--accent-cyan);
+      color: var(--accent-cyan);
+      box-shadow: var(--neon-cyan);
+    }
+
+    .sep { width: 1px; height: 28px; background: var(--border); }
+
+    /* ---- BODY ROW ---- */
+    #body-row {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* ---- LEFT SIDEBAR ---- */
+    #sidebar {
+      width: 310px;
+      flex-shrink: 0;
+      background: var(--bg-panel);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      z-index: 100;
+    }
+
+    .sidebar-section {
+      border-bottom: 1px solid var(--border);
+      padding: 16px;
+    }
+
+    .section-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--accent-cyan);
+      text-shadow: var(--neon-cyan);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .section-title::before {
+      content: '';
+      width: 3px; height: 14px;
+      background: var(--accent-cyan);
+      box-shadow: var(--neon-cyan);
+      border-radius: 2px;
+    }
+
+    /* ---- STATS GRID ---- */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 10px;
+      text-align: center;
+      transition: all 0.3s;
+      position: relative;
+      overflow: hidden;
+    }
+    .stat-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+    }
+    .stat-card.red::before    { background: var(--accent-red);    box-shadow: var(--neon-red); }
+    .stat-card.yellow::before { background: var(--accent-yellow); box-shadow: var(--neon-yellow); }
+    .stat-card.orange::before { background: var(--accent-orange); }
+    .stat-card.cyan::before   { background: var(--accent-cyan);   box-shadow: var(--neon-cyan); }
+    .stat-card.green::before  { background: var(--accent-green);  box-shadow: var(--neon-green); }
+
+    .stat-value {
+      font-size: 1.9rem;
+      font-weight: 900;
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+    .stat-card.red    .stat-value { color: var(--accent-red);    text-shadow: var(--neon-red); }
+    .stat-card.yellow .stat-value { color: var(--accent-yellow); text-shadow: var(--neon-yellow); }
+    .stat-card.orange .stat-value { color: var(--accent-orange); }
+    .stat-card.cyan   .stat-value { color: var(--accent-cyan);   text-shadow: var(--neon-cyan); }
+    .stat-card.green  .stat-value { color: var(--accent-green);  text-shadow: var(--neon-green); }
+
+    .stat-label { font-size: 0.65rem; color: var(--text-secondary); font-weight: 500; }
+
+    .stat-card.wide {
+      grid-column: 1 / -1;
+    }
+
+    /* ---- ATTACK LIST ---- */
+    .attack-list { display: flex; flex-direction: column; gap: 6px; }
+
+    .attack-item {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .attack-item:hover {
+      border-color: var(--accent-cyan);
+      background: #0f2840;
+    }
+    .attack-item.hit    { border-right: 3px solid var(--accent-red); }
+    .attack-item.intercepted { border-right: 3px solid var(--accent-yellow); }
+    .attack-item.partial    { border-right: 3px solid var(--accent-orange); }
+
+    .attack-icon { font-size: 1.2rem; flex-shrink: 0; margin-top: 1px; }
+    .attack-info { flex: 1; min-width: 0; }
+    .attack-date { font-size: 0.6rem; color: var(--text-secondary); }
+    .attack-target { font-size: 0.78rem; font-weight: 700; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .attack-type { font-size: 0.65rem; color: var(--text-secondary); }
+    .attack-badge {
+      font-size: 0.55rem;
+      padding: 2px 6px;
+      border-radius: 10px;
+      font-weight: 700;
+      flex-shrink: 0;
+      align-self: center;
+    }
+    .badge-hit         { background: rgba(255,34,51,0.2);  color: var(--accent-red);    border: 1px solid var(--accent-red); }
+    .badge-intercepted { background: rgba(255,215,0,0.2);  color: var(--accent-yellow); border: 1px solid var(--accent-yellow); }
+    .badge-partial     { background: rgba(255,140,0,0.2);  color: var(--accent-orange); border: 1px solid var(--accent-orange); }
+
+    /* ---- MAP ---- */
+    #map {
+      flex: 1;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* ---- LEGEND ---- */
+    #legend {
+      position: absolute;
+      bottom: 30px;
+      right: 20px;
+      z-index: 500;
+      background: rgba(5,10,20,0.92);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      min-width: 200px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 30px rgba(0,0,0,0.5), 0 0 20px rgba(0,229,255,0.1);
+    }
+
+    .legend-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--accent-cyan);
+      text-shadow: var(--neon-cyan);
+      letter-spacing: 1px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 6px;
+    }
+
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+      font-size: 0.7rem;
+      color: var(--text-secondary);
+    }
+
+    .legend-dot {
+      width: 12px; height: 12px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      box-shadow: 0 0 6px currentColor;
+    }
+    .dot-red    { background: var(--accent-red);    color: var(--accent-red); }
+    .dot-yellow { background: var(--accent-yellow); color: var(--accent-yellow); }
+    .dot-orange { background: var(--accent-orange); color: var(--accent-orange); }
+
+    .legend-sep { width: 100%; height: 1px; background: var(--border); margin: 6px 0; }
+    .legend-line { width: 20px; height: 3px; border-radius: 2px; flex-shrink: 0; }
+
+    /* ---- PULSE ANIMATION ---- */
+    @keyframes pulse-ring {
+      0%   { transform: scale(0.8);  opacity: 0.9; }
+      70%  { transform: scale(2.2);  opacity: 0; }
+      100% { transform: scale(2.2);  opacity: 0; }
+    }
+    @keyframes pulse-core {
+      0%, 100% { transform: scale(1);   opacity: 1; }
+      50%       { transform: scale(1.15); opacity: 0.85; }
+    }
+    @keyframes scan-line {
+      0%   { transform: translateY(-100%); }
+      100% { transform: translateY(100vh); }
+    }
+    @keyframes blink-border {
+      0%,100% { border-color: var(--border); }
+      50%     { border-color: var(--accent-red); box-shadow: var(--neon-red); }
+    }
+
+    .pulse-marker {
+      position: relative;
+      width: 20px; height: 20px;
+    }
+    .pulse-marker .ring {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      animation: pulse-ring 1.6s ease-out infinite;
+    }
+    .pulse-marker .core {
+      position: absolute;
+      inset: 3px;
+      border-radius: 50%;
+      animation: pulse-core 1.6s ease-in-out infinite;
+    }
+
+    /* ---- SCAN LINE OVERLAY ---- */
+    #scan-overlay {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: linear-gradient(180deg, transparent, rgba(0,229,255,0.15), transparent);
+      z-index: 200;
+      pointer-events: none;
+      animation: scan-line 5s linear infinite;
+    }
+
+    /* ---- LEAFLET POPUP OVERRIDE ---- */
+    .leaflet-popup-content-wrapper {
+      background: rgba(5,15,30,0.96) !important;
+      border: 1px solid #1a4a6e !important;
+      border-radius: 10px !important;
+      box-shadow: 0 4px 40px rgba(0,0,0,0.8), 0 0 25px rgba(0,229,255,0.15) !important;
+      color: var(--text-primary) !important;
+      font-family: 'Tajawal', sans-serif !important;
+      max-width: 280px !important;
+      backdrop-filter: blur(10px) !important;
+    }
+    .leaflet-popup-tip { background: rgba(5,15,30,0.96) !important; }
+    .leaflet-popup-content { margin: 14px !important; }
+
+    .popup-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #1a3a5c;
+    }
+    .popup-icon { font-size: 1.6rem; }
+    .popup-title { font-size: 1rem; font-weight: 700; color: #fff; }
+    .popup-date  { font-size: 0.65rem; color: var(--text-secondary); }
+
+    .popup-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 6px;
+      gap: 8px;
+    }
+    .popup-key { font-size: 0.68rem; color: var(--text-secondary); flex-shrink: 0; }
+    .popup-val { font-size: 0.72rem; color: var(--text-primary); font-weight: 500; text-align: left; }
+
+    .popup-status {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 3px 10px;
+      border-radius: 12px;
+      font-size: 0.68rem;
+      font-weight: 700;
+    }
+    .status-hit         { background: rgba(255,34,51,0.25); color: var(--accent-red);    border: 1px solid var(--accent-red); }
+    .status-intercepted { background: rgba(255,215,0,0.25); color: var(--accent-yellow); border: 1px solid var(--accent-yellow); }
+    .status-partial     { background: rgba(255,140,0,0.25); color: var(--accent-orange); border: 1px solid var(--accent-orange); }
+    .status-destroyed   { background: rgba(255,34,51,0.25); color: #ff6644;              border: 1px solid #ff6644; }
+
+    .popup-origin {
+      margin-top: 8px;
+      font-size: 0.65rem;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* ---- SOURCE MARKERS ---- */
+    .source-label {
+      background: rgba(5,10,20,0.85);
+      border: 1px solid #ff4400;
+      border-radius: 4px;
+      color: #ff8866;
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 2px 6px;
+      white-space: nowrap;
+      font-family: 'Tajawal', sans-serif;
+    }
+
+    /* ---- ALERT TICKER ---- */
+    #alert-ticker {
+      position: absolute;
+      bottom: 0;
+      left: 310px;
+      right: 0;
+      z-index: 500;
+      background: rgba(5,10,20,0.88);
+      border-top: 1px solid var(--border);
+      padding: 5px 16px;
+      font-size: 0.68rem;
+      color: var(--accent-red);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      overflow: hidden;
+    }
+
+    @keyframes ticker-scroll {
+      0%   { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+    .ticker-inner {
+      white-space: nowrap;
+      animation: ticker-scroll 35s linear infinite;
+    }
+    .ticker-label {
+      flex-shrink: 0;
+      font-weight: 900;
+      font-size: 0.65rem;
+      background: var(--accent-red);
+      color: #000;
+      padding: 1px 6px;
+      border-radius: 3px;
+      letter-spacing: 1px;
+    }
+
+    /* ---- GRID LINES ON MAP ---- */
+    .map-grid-overlay {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0,229,255,0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,229,255,0.025) 1px, transparent 1px);
+      background-size: 50px 50px;
+      pointer-events: none;
+      z-index: 200;
+    }
+
+    /* ---- SCROLLBAR ---- */
+    #sidebar::-webkit-scrollbar { width: 4px; }
+    #sidebar::-webkit-scrollbar-track { background: var(--bg-dark); }
+    #sidebar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    /* ---- TITLE BADGE ---- */
+    .live-badge {
+      background: var(--accent-red);
+      color: #fff;
+      font-size: 0.55rem;
+      font-weight: 900;
+      padding: 2px 6px;
+      border-radius: 3px;
+      animation: blink-border 1.2s ease-in-out infinite;
+      letter-spacing: 1px;
+    }
+
+    /* ---- RESPONSIVE ---- */
+    @media (max-width: 768px) {
+      #sidebar { width: 260px; }
+      #alert-ticker { left: 260px; }
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <!-- TOP BAR -->
+  <div id="topbar">
+    <div class="topbar-title">
+      <span class="flag">🇦🇪</span>
+      <div>
+        <h1>خريطة الهجمات على الإمارات العربية المتحدة</h1>
+        <p>رصد شامل للهجمات الإيرانية والحوثية | 2022 – 2026</p>
+      </div>
+      <span class="live-badge">LIVE</span>
+    </div>
+
+    <div class="filters">
+      <div class="filter-group">
+        <span class="filter-label">السنة:</span>
+        <button class="filter-btn active" data-year="all"  onclick="filterYear('all')">الكل</button>
+        <button class="filter-btn"        data-year="2022" onclick="filterYear('2022')">2022</button>
+        <button class="filter-btn"        data-year="2023" onclick="filterYear('2023')">2023</button>
+        <button class="filter-btn"        data-year="2024" onclick="filterYear('2024')">2024</button>
+        <button class="filter-btn"        data-year="2025" onclick="filterYear('2025')">2025</button>
+        <button class="filter-btn"        data-year="2026" onclick="filterYear('2026')">2026</button>
+      </div>
+
+      <div class="sep"></div>
+
+      <div class="filter-group">
+        <span class="filter-label">المصدر:</span>
+        <button class="filter-btn active" data-origin="all"    onclick="filterOrigin('all')">الكل</button>
+        <button class="filter-btn"        data-origin="iran"   onclick="filterOrigin('iran')">🇮🇷 إيران</button>
+        <button class="filter-btn"        data-origin="houthi" onclick="filterOrigin('houthi')">🇾🇪 الحوثيون</button>
+      </div>
+
+      <div class="sep"></div>
+
+      <div class="filter-group">
+        <span class="filter-label">النوع:</span>
+        <button class="filter-btn active" data-type="all"      onclick="filterType('all')">الكل</button>
+        <button class="filter-btn"        data-type="missile"  onclick="filterType('missile')">🚀 صاروخ</button>
+        <button class="filter-btn"        data-type="drone"    onclick="filterType('drone')">✈ طائرة مسيّرة</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BODY ROW -->
+  <div id="body-row">
+
+    <!-- LEFT SIDEBAR -->
+    <div id="sidebar">
+
+      <!-- STATS -->
+      <div class="sidebar-section">
+        <div class="section-title">إحصاءات الهجمات</div>
+        <div class="stats-grid">
+          <div class="stat-card red">
+            <div class="stat-value" id="stat-total">17</div>
+            <div class="stat-label">إجمالي الهجمات</div>
+          </div>
+          <div class="stat-card yellow">
+            <div class="stat-value" id="stat-intercepted">7</div>
+            <div class="stat-label">تم الاعتراض</div>
+          </div>
+          <div class="stat-card orange">
+            <div class="stat-value" id="stat-partial">6</div>
+            <div class="stat-label">اعتراض جزئي</div>
+          </div>
+          <div class="stat-card red">
+            <div class="stat-value" id="stat-hit">4</div>
+            <div class="stat-label">أصابت الهدف</div>
+          </div>
+          <div class="stat-card cyan wide">
+            <div class="stat-value" id="stat-casualties">14+</div>
+            <div class="stat-label">إجمالي الضحايا والإصابات</div>
+          </div>
+          <div class="stat-card green wide">
+            <div class="stat-value">922K</div>
+            <div class="stat-label">برميل/يوم خسارة إنتاج نفطي</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- LAUNCH SYSTEMS -->
+      <div class="sidebar-section">
+        <div class="section-title">منظومات الاعتراض</div>
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          <div style="background:var(--bg-card); border:1px solid var(--border); border-radius:6px; padding:8px 10px;">
+            <div style="font-size:0.78rem; font-weight:700; color:var(--accent-cyan);">THAAD</div>
+            <div style="font-size:0.65rem; color:var(--text-secondary);">نظام الدفاع الصاروخي عالي الارتفاع</div>
+          </div>
+          <div style="background:var(--bg-card); border:1px solid var(--border); border-radius:6px; padding:8px 10px;">
+            <div style="font-size:0.78rem; font-weight:700; color:var(--accent-cyan);">Patriot PAC-3</div>
+            <div style="font-size:0.65rem; color:var(--text-secondary);">بطاريات باتريوت أمريكية</div>
+          </div>
+          <div style="background:var(--bg-card); border:1px solid var(--border); border-radius:6px; padding:8px 10px;">
+            <div style="font-size:0.78rem; font-weight:700; color:var(--accent-green);">Arrow 3 (شراء)</div>
+            <div style="font-size:0.65rem; color:var(--text-secondary);">نظام السهم-3 الإسرائيلي (بالمفاوضات)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ATTACK LIST -->
+      <div class="sidebar-section">
+        <div class="section-title">قائمة الهجمات</div>
+        <div class="attack-list" id="attack-list"></div>
+      </div>
+
+    </div><!-- /sidebar -->
+
+    <!-- MAP CONTAINER -->
+    <div style="position:relative; flex:1;">
+      <div class="map-grid-overlay"></div>
+      <div id="scan-overlay"></div>
+      <div id="map"></div>
+
+      <!-- LEGEND -->
+      <div id="legend">
+        <div class="legend-title">دليل الخريطة</div>
+
+        <div style="font-size:0.65rem; color:var(--accent-cyan); margin-bottom:6px; font-weight:700;">نتيجة الهجوم</div>
+        <div class="legend-row"><div class="legend-dot dot-red"></div> أصاب الهدف</div>
+        <div class="legend-row"><div class="legend-dot dot-yellow"></div> تم الاعتراض</div>
+        <div class="legend-row"><div class="legend-dot dot-orange"></div> اعتراض جزئي</div>
+
+        <div class="legend-sep"></div>
+
+        <div style="font-size:0.65rem; color:var(--accent-cyan); margin-bottom:6px; font-weight:700;">نوع السلاح</div>
+        <div class="legend-row"><span style="font-size:0.9rem;">🚀</span> صاروخ باليستي</div>
+        <div class="legend-row"><span style="font-size:0.9rem;">✈</span> طائرة مسيّرة</div>
+        <div class="legend-row"><span style="font-size:0.9rem;">💥</span> هجوم مركّب</div>
+
+        <div class="legend-sep"></div>
+
+        <div style="font-size:0.65rem; color:var(--accent-cyan); margin-bottom:6px; font-weight:700;">مسارات الهجوم</div>
+        <div class="legend-row">
+          <div class="legend-line" style="background:#ff4400;"></div> إيران
+        </div>
+        <div class="legend-row">
+          <div class="legend-line" style="background:#aa00ff;"></div> الحوثيون (اليمن)
+        </div>
+      </div>
+
+      <!-- ALERT TICKER -->
+      <div id="alert-ticker">
+        <span class="ticker-label">تحذير</span>
+        <div class="ticker-inner">
+          ⚠ آخر تحديث: 30 مارس 2026 | اعتراض 11 صاروخاً باليستياً و27 مسيّرة بواسطة THAAD وباتريوت |
+          🚨 الرويس: توقف 922 ألف برميل/يوم | 🔴 مطار دبي: عودة الرحلات جزئياً |
+          ⚠ قاعدة الظفرة: تضرر جزئي | 🔴 نخلة جميرا: حريق فندق Fairmont أُخمد |
+          ⚠ منظومة THAAD الرادارية: وحدة واحدة محطّمة | 🚨 الفجيرة: حريق في منطقة FOIZ
+        </div>
+      </div>
+    </div><!-- /map container -->
+
+  </div><!-- /body-row -->
+</div><!-- /app -->
+
+<script>
+// ============================================================
+// ATTACKS DATA
+// ============================================================
+const ATTACKS = [
+  {
+    id: 1,
+    date: '2022-01-17',
+    year: 2022,
+    target: 'مصفح الصناعية',
+    origin: 'houthi',
+    type: ['drone','missile'],
+    weapons: 'مسيّرات + صواريخ',
+    result: 'hit',
+    casualties: '3 قتلى، عدد من الجرحى',
+    damage: 'خزانات وقود مشتعلة، مستودع للبضائع',
+    lat: 24.3417, lng: 54.4706,
+    icon: '💥'
+  },
+  {
+    id: 2,
+    date: '2022-01-24',
+    year: 2022,
+    target: 'قاعدة الظفرة الجوية',
+    origin: 'houthi',
+    type: ['missile'],
+    weapons: 'صواريخ باليستية',
+    result: 'intercepted',
+    casualties: 'لا ضحايا',
+    damage: 'تم الاعتراض بالكامل',
+    lat: 24.2483, lng: 54.5492,
+    icon: '🚀'
+  },
+  {
+    id: 3,
+    date: '2022-01-31',
+    year: 2022,
+    target: 'أبوظبي (شمالي)',
+    origin: 'houthi',
+    type: ['missile'],
+    weapons: 'صاروخ باليستي',
+    result: 'intercepted',
+    casualties: 'لا ضحايا',
+    damage: 'تم الاعتراض',
+    lat: 24.4539, lng: 54.3773,
+    icon: '🚀'
+  },
+  {
+    id: 4,
+    date: '2026-02-28',
+    year: 2026,
+    target: 'أبوظبي (قواعد أمريكية)',
+    origin: 'iran',
+    type: ['missile','drone'],
+    weapons: 'موجة صواريخ + مسيّرات - الموجة الأولى',
+    result: 'partial',
+    casualties: 'عدة إصابات مبلّغ عنها',
+    damage: 'أضرار في المنشآت العسكرية، اعتراض جزئي',
+    lat: 24.4539, lng: 54.3773,
+    icon: '💥'
+  },
+  {
+    id: 5,
+    date: '2026-03-01',
+    year: 2026,
+    target: 'نخلة جميرا – فندق Fairmont',
+    origin: 'iran',
+    type: ['drone'],
+    weapons: 'مسيّرة شاهد-136',
+    result: 'hit',
+    casualties: '4 مصابين',
+    damage: 'حريق في الجناح الشمالي، أضرار هيكلية',
+    lat: 25.1124, lng: 55.1390,
+    icon: '✈'
+  },
+  {
+    id: 6,
+    date: '2026-03-01',
+    year: 2026,
+    target: 'مطار دبي الدولي',
+    origin: 'iran',
+    type: ['missile'],
+    weapons: 'شظايا صاروخية',
+    result: 'partial',
+    casualties: 'لا ضحايا',
+    damage: 'أضرار جزئية، تعليق الرحلات مؤقتاً',
+    lat: 25.2532, lng: 55.3657,
+    icon: '🚀'
+  },
+  {
+    id: 7,
+    date: '2026-03-01',
+    year: 2026,
+    target: 'قاعدة الظفرة الجوية',
+    origin: 'iran',
+    type: ['missile'],
+    weapons: 'صواريخ باليستية',
+    result: 'partial',
+    casualties: 'لا ضحايا مؤكدة',
+    damage: 'اعتراض جزئي، أضرار طفيفة بالمدرج',
+    lat: 24.2483, lng: 54.5492,
+    icon: '🚀'
+  },
+  {
+    id: 8,
+    date: '2026-03-02',
+    year: 2026,
+    target: 'منظومات THAAD الرادارية',
+    origin: 'iran',
+    type: ['missile'],
+    weapons: 'صواريخ دقيقة التوجيه',
+    result: 'hit',
+    casualties: 'لا ضحايا',
+    damage: 'تدمير وحدة رادار واحدة',
+    lat: 24.1500, lng: 54.2000,
+    icon: '🚀'
+  },
+  {
+    id: 9,
+    date: '2026-03-08',
+    year: 2026,
+    target: 'حقل شاه النفطي',
+    origin: 'iran',
+    type: ['drone'],
+    weapons: 'مسيّرة انتحارية',
+    result: 'hit',
+    casualties: 'لا ضحايا',
+    damage: 'حريق محدود، تمت السيطرة خلال 3 ساعات',
+    lat: 23.1200, lng: 53.5300,
+    icon: '✈'
+  },
+  {
+    id: 10,
+    date: '2026-03-10',
+    year: 2026,
+    target: 'الفجيرة – منطقة FOIZ الصناعية',
+    origin: 'iran',
+    type: ['drone'],
+    weapons: 'مسيّرات متعددة',
+    result: 'partial',
+    casualties: '2 مصابين',
+    damage: 'حريق في المنشأة، أضرار هيكلية',
+    lat: 25.1288, lng: 56.3265,
+    icon: '✈'
+  },
+  {
+    id: 11,
+    date: '2026-03-12',
+    year: 2026,
+    target: 'قاعدة المنهاد الجوية',
+    origin: 'iran',
+    type: ['missile','drone'],
+    weapons: 'صواريخ + مسيّرات مركّبة',
+    result: 'partial',
+    casualties: '1 مصاب',
+    damage: 'تضرر مبنى تحكم، اعتراض معظم الأهداف',
+    lat: 25.0255, lng: 55.3641,
+    icon: '💥'
+  },
+  {
+    id: 12,
+    date: '2026-03-16',
+    year: 2026,
+    target: 'دبي – ناقلة نفط قبالة الشواطئ',
+    origin: 'iran',
+    type: ['drone'],
+    weapons: 'مسيّرة بحرية',
+    result: 'hit',
+    casualties: 'لا ضحايا',
+    damage: 'حريق في ناقلة النفط، اضطراب حركة الملاحة',
+    lat: 25.2000, lng: 55.2800,
+    icon: '✈'
+  },
+  {
+    id: 13,
+    date: '2026-03-20',
+    year: 2026,
+    target: 'مجمع الرويس – مصفاة ADNOC',
+    origin: 'iran',
+    type: ['drone'],
+    weapons: 'مسيّرة انتحارية ضخمة',
+    result: 'hit',
+    casualties: 'لا ضحايا بشرية',
+    damage: 'حريق ضخم، توقف 922 ألف برميل/يوم',
+    lat: 24.1077, lng: 52.7278,
+    icon: '✈'
+  },
+  {
+    id: 14,
+    date: '2026-03-25',
+    year: 2026,
+    target: 'القاعدة الفرنسية – أبوظبي',
+    origin: 'iran',
+    type: ['drone'],
+    weapons: 'مسيّرة انتحارية',
+    result: 'hit',
+    casualties: 'غير محدد',
+    damage: 'إصابة مباشرة في المنشأة',
+    lat: 24.4800, lng: 54.3500,
+    icon: '✈'
+  },
+  {
+    id: 15,
+    date: '2026-03-28',
+    year: 2026,
+    target: 'Emirates Global Aluminium – دبي',
+    origin: 'iran',
+    type: ['missile','drone'],
+    weapons: 'صواريخ + مسيّرات',
+    result: 'hit',
+    casualties: '6 مصابين',
+    damage: 'تضرر خط إنتاج الألومنيوم',
+    lat: 24.2200, lng: 54.5000,
+    icon: '💥'
+  },
+  {
+    id: 16,
+    date: '2026-03-29',
+    year: 2026,
+    target: 'أهداف متعددة – الإمارات',
+    origin: 'iran',
+    type: ['missile','drone'],
+    weapons: '16 صاروخاً + 42 مسيّرة',
+    result: 'partial',
+    casualties: 'عدة إصابات',
+    damage: 'اعتراض معظمها، أضرار محدودة',
+    lat: 24.3000, lng: 54.5000,
+    icon: '💥'
+  },
+  {
+    id: 17,
+    date: '2026-03-30',
+    year: 2026,
+    target: 'أهداف متعددة – الإمارات',
+    origin: 'iran',
+    type: ['missile','drone'],
+    weapons: '11 صاروخاً + 27 مسيّرة',
+    result: 'intercepted',
+    casualties: 'لا ضحايا',
+    damage: 'اعتراض كامل – THAAD وباتريوت',
+    lat: 24.3500, lng: 54.4000,
+    icon: '🚀'
+  }
+];
+
+const LAUNCH_ORIGINS = {
+  iran:   { lat: 32.4279, lng: 53.6880, label: '🇮🇷 إيران', color: '#ff4400' },
+  houthi: { lat: 15.3694, lng: 44.1910, label: '🇾🇪 اليمن (الحوثيون)', color: '#aa00ff' }
+};
+
+// ============================================================
+// STATE
+// ============================================================
+let activeYear   = 'all';
+let activeOrigin = 'all';
+let activeType   = 'all';
+
+let mapMarkers   = [];
+let mapLines     = [];
+let mapDecorators = [];
+
+// ============================================================
+// INIT MAP
+// ============================================================
+const map = L.map('map', {
+  center: [24.5, 54.5],
+  zoom: 6,
+  zoomControl: false,
+  attributionControl: true
+});
+
+// Dark tile layer - CartoDB Dark Matter
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+  attribution: '© OpenStreetMap © CARTO',
+  maxZoom: 18,
+  subdomains: 'abcd'
+}).addTo(map);
+
+L.control.zoom({ position: 'bottomleft' }).addTo(map);
+
+// ============================================================
+// HELPER: create pulse icon HTML
+// ============================================================
+function createIcon(attack) {
+  const colorMap = {
+    hit:         { ring: '#ff2233', core: '#ff2233' },
+    intercepted: { ring: '#ffd700', core: '#ffd700' },
+    partial:     { ring: '#ff8c00', core: '#ff8c00' }
+  };
+  const c = colorMap[attack.result] || colorMap.hit;
+  const is2026 = attack.year === 2026;
+
+  if (is2026) {
+    return L.divIcon({
+      className: '',
+      html: `
+        <div class="pulse-marker" style="width:26px;height:26px;">
+          <div class="ring" style="background:${c.ring}; border-radius:50%;
+               position:absolute; inset:0; animation:pulse-ring 1.4s ease-out infinite;
+               opacity:0.7;"></div>
+          <div class="ring" style="background:${c.ring}; border-radius:50%;
+               position:absolute; inset:0; animation:pulse-ring 1.4s ease-out 0.5s infinite;
+               opacity:0.5;"></div>
+          <div style="position:absolute; inset:5px; background:${c.core};
+               border-radius:50%; display:flex; align-items:center; justify-content:center;
+               font-size:0.65rem; animation:pulse-core 1.4s ease-in-out infinite;
+               box-shadow:0 0 10px ${c.core}, 0 0 20px ${c.core}88;">
+            ${attack.icon}
+          </div>
+        </div>`,
+      iconSize: [26, 26],
+      iconAnchor: [13, 13],
+      popupAnchor: [0, -15]
+    });
+  } else {
+    return L.divIcon({
+      className: '',
+      html: `
+        <div style="width:22px; height:22px; position:relative;">
+          <div style="position:absolute; inset:0; border-radius:50%; background:${c.core};
+               opacity:0.25; border:2px solid ${c.core};"></div>
+          <div style="position:absolute; inset:4px; border-radius:50%; background:${c.core};
+               display:flex; align-items:center; justify-content:center; font-size:0.6rem;
+               box-shadow:0 0 6px ${c.core};">
+            ${attack.icon}
+          </div>
+        </div>`,
+      iconSize: [22, 22],
+      iconAnchor: [11, 11],
+      popupAnchor: [0, -14]
+    });
+  }
+}
+
+// ============================================================
+// HELPER: create popup HTML
+// ============================================================
+function createPopupHTML(a) {
+  const resultLabels = {
+    hit:         ['أصاب الهدف',     'status-hit'],
+    intercepted: ['تم الاعتراض',    'status-intercepted'],
+    partial:     ['اعتراض جزئي',    'status-partial'],
+  };
+  const [rlabel, rclass] = resultLabels[a.result] || ['غير محدد','status-hit'];
+
+  const originLabel = a.origin === 'iran'
+    ? '<span style="color:#ff8866;">🇮🇷 إيران</span>'
+    : '<span style="color:#cc88ff;">🇾🇪 الحوثيون (اليمن)</span>';
+
+  const dateObj = new Date(a.date);
+  const dateAr  = dateObj.toLocaleDateString('ar-AE', {
+    year: 'numeric', month: 'long', day: 'numeric'
+  });
+
+  return `
+    <div>
+      <div class="popup-header">
+        <div class="popup-icon">${a.icon}</div>
+        <div>
+          <div class="popup-title">${a.target}</div>
+          <div class="popup-date">${dateAr}</div>
+        </div>
+      </div>
+      <div class="popup-row">
+        <span class="popup-key">الأسلحة:</span>
+        <span class="popup-val">${a.weapons}</span>
+      </div>
+      <div class="popup-row">
+        <span class="popup-key">الضحايا:</span>
+        <span class="popup-val">${a.casualties}</span>
+      </div>
+      <div class="popup-row">
+        <span class="popup-key">الأضرار:</span>
+        <span class="popup-val">${a.damage}</span>
+      </div>
+      <div>
+        <span class="popup-status ${rclass}">${rlabel}</span>
+      </div>
+      <div class="popup-origin">
+        المصدر: ${originLabel}
+      </div>
+    </div>`;
+}
+
+// ============================================================
+// HELPER: draw animated attack line
+// ============================================================
+function drawAttackLine(attack) {
+  const origin = LAUNCH_ORIGINS[attack.origin];
+  const destLatLng = [attack.lat, attack.lng];
+  const origLatLng = [origin.lat, origin.lng];
+
+  const colorMap = {
+    iran:   '#ff4400',
+    houthi: '#aa00ff'
+  };
+  const color = colorMap[attack.origin];
+
+  // Great-circle-like intermediate points
+  const pts = interpolateArc(origLatLng, destLatLng, 12);
+
+  const line = L.polyline(pts, {
+    color: color,
+    weight: 1.5,
+    opacity: 0.6,
+    dashArray: '6 5',
+    dashOffset: '0',
+    lineJoin: 'round',
+    lineCap: 'round'
+  }).addTo(map);
+
+  // Animate dash offset
+  let offset = 0;
+  function animateLine() {
+    offset = (offset + 1) % 11;
+    line.setStyle({ dashOffset: String(offset) });
+    requestAnimationFrame(animateLine);
+  }
+  setTimeout(() => animateLine(), Math.random() * 1000);
+
+  // Arrow decorator
+  let decorator = null;
+  try {
+    decorator = L.polylineDecorator(line, {
+      patterns: [{
+        offset: '100%',
+        repeat: 0,
+        symbol: L.Symbol.arrowHead({
+          pixelSize: 10,
+          headAngle: 35,
+          polygon: false,
+          pathOptions: { color: color, weight: 2, opacity: 0.8 }
+        })
+      }]
+    }).addTo(map);
+  } catch(e) { /* decorator plugin may not load */ }
+
+  mapLines.push(line);
+  if (decorator) mapDecorators.push(decorator);
+}
+
+// ============================================================
+// HELPER: arc interpolation for curved lines
+// ============================================================
+function interpolateArc(from, to, steps) {
+  const pts = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const lat = from[0] + (to[0] - from[0]) * t;
+    const lng = from[1] + (to[1] - from[1]) * t;
+    // Add a mid-arc bulge
+    const bulge = Math.sin(Math.PI * t) * 3.5;
+    pts.push([lat + bulge * 0.15, lng]);
+  }
+  return pts;
+}
+
+// ============================================================
+// RENDER ATTACKS
+// ============================================================
+function renderAttacks() {
+  // Remove existing markers / lines
+  mapMarkers.forEach(m => map.removeLayer(m));
+  mapLines.forEach(l => map.removeLayer(l));
+  mapDecorators.forEach(d => map.removeLayer(d));
+  mapMarkers = []; mapLines = []; mapDecorators = [];
+
+  const filtered = ATTACKS.filter(a => {
+    if (activeYear   !== 'all' && a.year        !== parseInt(activeYear)) return false;
+    if (activeOrigin !== 'all' && a.origin       !== activeOrigin)        return false;
+    if (activeType   !== 'all' && !a.type.includes(activeType))           return false;
+    return true;
+  });
+
+  filtered.forEach(attack => {
+    // Marker
+    const marker = L.marker([attack.lat, attack.lng], { icon: createIcon(attack) })
+      .addTo(map)
+      .bindPopup(createPopupHTML(attack), {
+        maxWidth: 280,
+        className: 'dark-popup'
+      });
+
+    marker.on('click', () => highlightListItem(attack.id));
+    mapMarkers.push(marker);
+
+    // Attack line
+    drawAttackLine(attack);
+  });
+
+  // Update stats
+  updateStats(filtered);
+  // Render list
+  renderList(filtered);
+}
+
+// ============================================================
+// RENDER SIDEBAR LIST
+// ============================================================
+function renderList(filtered) {
+  const el = document.getElementById('attack-list');
+  el.innerHTML = '';
+  filtered.forEach(a => {
+    const dateObj = new Date(a.date);
+    const dateStr = dateObj.toLocaleDateString('ar-AE', {
+      year: 'numeric', month: 'short', day: 'numeric'
+    });
+    const badgeClass = { hit:'badge-hit', intercepted:'badge-intercepted', partial:'badge-partial' }[a.result];
+    const badgeLabel = { hit:'أصاب', intercepted:'اعتراض', partial:'جزئي' }[a.result];
+    const itemClass  = a.result;
+
+    const div = document.createElement('div');
+    div.className = `attack-item ${itemClass}`;
+    div.id = `list-item-${a.id}`;
+    div.innerHTML = `
+      <span class="attack-icon">${a.icon}</span>
+      <div class="attack-info">
+        <div class="attack-date">${dateStr}</div>
+        <div class="attack-target">${a.target}</div>
+        <div class="attack-type">${a.origin === 'iran' ? '🇮🇷 إيران' : '🇾🇪 الحوثيون'} | ${a.weapons}</div>
+      </div>
+      <span class="attack-badge ${badgeClass}">${badgeLabel}</span>`;
+
+    div.addEventListener('click', () => {
+      map.setView([a.lat, a.lng], 9, { animate: true });
+      // Open popup for this marker
+      const idx = filtered.indexOf(a);
+      if (mapMarkers[idx]) mapMarkers[idx].openPopup();
+    });
+
+    el.appendChild(div);
+  });
+}
+
+// ============================================================
+// HIGHLIGHT LIST ITEM
+// ============================================================
+function highlightListItem(id) {
+  document.querySelectorAll('.attack-item').forEach(el => el.style.borderColor = '');
+  const el = document.getElementById(`list-item-${id}`);
+  if (el) {
+    el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    el.style.borderColor = 'var(--accent-cyan)';
+    el.style.boxShadow   = 'var(--neon-cyan)';
+    setTimeout(() => {
+      el.style.borderColor = '';
+      el.style.boxShadow   = '';
+    }, 2000);
+  }
+}
+
+// ============================================================
+// UPDATE STATS
+// ============================================================
+function updateStats(filtered) {
+  const total       = filtered.length;
+  const intercepted = filtered.filter(a => a.result === 'intercepted').length;
+  const partial     = filtered.filter(a => a.result === 'partial').length;
+  const hit         = filtered.filter(a => a.result === 'hit').length;
+
+  document.getElementById('stat-total').textContent       = total;
+  document.getElementById('stat-intercepted').textContent = intercepted;
+  document.getElementById('stat-partial').textContent     = partial;
+  document.getElementById('stat-hit').textContent         = hit;
+}
+
+// ============================================================
+// FILTER FUNCTIONS
+// ============================================================
+function filterYear(year) {
+  activeYear = year;
+  document.querySelectorAll('[data-year]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.year === year);
+  });
+  renderAttacks();
+}
+
+function filterOrigin(origin) {
+  activeOrigin = origin;
+  document.querySelectorAll('[data-origin]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.origin === origin);
+  });
+  renderAttacks();
+}
+
+function filterType(type) {
+  activeType = type;
+  document.querySelectorAll('[data-type]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.type === type);
+  });
+  renderAttacks();
+}
+
+// ============================================================
+// LAUNCH ORIGIN MARKERS
+// ============================================================
+function addOriginMarkers() {
+  Object.entries(LAUNCH_ORIGINS).forEach(([key, val]) => {
+    const icon = L.divIcon({
+      className: '',
+      html: `<div style="
+        background:rgba(5,10,20,0.85);
+        border:1px solid ${val.color};
+        border-radius:5px;
+        color:${val.color};
+        font-family:'Tajawal',sans-serif;
+        font-size:0.62rem;
+        font-weight:700;
+        padding:3px 7px;
+        white-space:nowrap;
+        box-shadow:0 0 10px ${val.color}55;
+        ">${val.label}</div>`,
+      iconSize: [120, 22],
+      iconAnchor: [60, 11]
+    });
+    L.marker([val.lat, val.lng], { icon }).addTo(map);
+
+    // Pulsing ring at origin
+    const ring = L.circleMarker([val.lat, val.lng], {
+      radius: 12,
+      color: val.color,
+      fillColor: val.color,
+      fillOpacity: 0.2,
+      weight: 2,
+      opacity: 0.7
+    }).addTo(map);
+
+    // Animate ring
+    let r = 10, growing = true;
+    setInterval(() => {
+      if (growing) { r += 0.5; if (r > 18) growing = false; }
+      else         { r -= 0.5; if (r < 10) growing = true; }
+      ring.setRadius(r);
+      ring.setStyle({ opacity: 0.3 + (r - 10) / 16 });
+    }, 60);
+  });
+}
+
+// ============================================================
+// MAP DECORATIONS: UAE BOUNDARY HIGHLIGHT
+// ============================================================
+function addUAEMarker() {
+  const uaeIcon = L.divIcon({
+    className: '',
+    html: `<div style="
+      background:rgba(5,10,20,0.88);
+      border:1px solid #00e5ff;
+      border-radius:6px;
+      color:#00e5ff;
+      font-family:'Tajawal',sans-serif;
+      font-size:0.75rem;
+      font-weight:900;
+      padding:4px 10px;
+      box-shadow:0 0 15px #00e5ff55;
+      text-shadow:0 0 8px #00e5ff;
+      ">🇦🇪 الإمارات العربية المتحدة</div>`,
+    iconSize: [180, 26],
+    iconAnchor: [90, 13]
+  });
+  L.marker([24.0, 54.0], { icon: uaeIcon, interactive: false }).addTo(map);
+}
+
+// ============================================================
+// INIT
+// ============================================================
+addOriginMarkers();
+addUAEMarker();
+renderAttacks();
+
+// ============================================================
+// ANIMATED RADAR CIRCLE ON UAE
+// ============================================================
+let radarR = 1;
+let radarDir = 1;
+const radarCircle = L.circle([24.2, 54.4], {
+  radius: 150000,
+  color: '#00e5ff',
+  fillColor: '#00e5ff',
+  fillOpacity: 0.02,
+  weight: 1,
+  opacity: 0.2,
+  dashArray: '5 8'
+}).addTo(map);
+
+setInterval(() => {
+  radarDir = (radarR > 1) ? -1 : (radarR < 0.3 ? 1 : radarDir);
+  radarR += radarDir * 0.015;
+  radarCircle.setStyle({ fillOpacity: radarR * 0.04, opacity: radarR * 0.3 });
+}, 80);
+
+</script>
+</body>
+</html>
